@@ -60,6 +60,9 @@ public final class MainActivity extends Activity {
     }};
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);settings=new Settings(this);buildUi();handler.post(refresh);
+        if(settings.autoWake()&&settings.approved()&&settings.rgbic()&&settings.hasSecret()){
+            try{CaptureService.monitor(this);}catch(RuntimeException e){notice("Surveillance non démarrée : utiliser le bouton dédié.");}
+        }
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=
             android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},435);
@@ -88,13 +91,21 @@ public final class MainActivity extends Activity {
         LinearLayout root=column();root.setPadding(dp(28),dp(12),dp(28),dp(24));
         scroll.addView(root);
         TextView heading=text("AMBILIGHT TCL",29);heading.setTextColor(ACCENT);add(root,heading);
-        add(root,text("Eurodomest RGBIC · 3 côtés · v1.2.0 MediaProjection · 4–20 zones",16));
+        add(root,text("Eurodomest RGBIC · 3 côtés · v1.3.0 MediaProjection · 4–20 zones",16));
         LinearLayout panel=column();panel.setPadding(dp(15),dp(10),dp(15),dp(12));
         panel.setBackgroundColor(PANEL);add(root,panel);
         status=text("Arrêté",16);add(panel,status);
         button(panel,"DÉMARRER AMBILIGHT (CAPTURE ANDROID)",this::requestCapture);
-        button(panel,"ARRÊTER LA SYNCHRONISATION",()->{
-            CaptureService.stop(this);notice("Arrêt demandé.");
+        button(panel,"ARRÊTER CAPTURE ET SURVEILLANCE",()->{
+            settings.setAutoWake(false);CaptureService.stop(this);
+            notice("Arrêt demandé; réveil automatique désactivé. Réactiver avec le bouton Surveillance.");
+        });
+        button(panel,"ACTIVER LA SURVEILLANCE / RÉVEIL AUTOMATIQUE",()->{
+            if(!ready()||!settings.approved()){error("Valider les couleurs avant d'activer la surveillance.");return;}
+            try{
+                settings.setAutoWake(true);CaptureService.monitor(this);
+                notice("Surveillance activée. La reprise de capture dépend de l'autorisation Android.");
+            }catch(RuntimeException e){error("Surveillance : "+e.getClass().getSimpleName());}
         });
         button(panel,"TESTER L’EXTINCTION TOTALE DES LED (DP20)",this::testStandbyPower);
         button(panel,"RALLUMER LES LED (DP20)",()->sendPowerManually(true));
@@ -305,7 +316,6 @@ public final class MainActivity extends Activity {
             Intent request=Build.VERSION.SDK_INT>=34?
                 mgr.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()):
                 mgr.createScreenCaptureIntent();
-            CaptureService.stop(this);
             startActivityForResult(request,REQUEST_CAPTURE);
         }catch(Exception e){error("Autorisation Android : "+e.getMessage());}
     }
@@ -353,7 +363,7 @@ public final class MainActivity extends Activity {
         });
     }
     private String report(){
-        return "Ambilight TCL v1.1 / rapport sans Device ID ni Local Key\n"+
+        return "Ambilight TCL v1.3 / rapport sans Device ID ni Local Key\n"+
             "Android : "+Build.VERSION.RELEASE+"\n"+
             "Modèle Android : "+Build.MODEL+"\n"+
             "Firmware : "+Build.DISPLAY+"\n"+
@@ -361,6 +371,7 @@ public final class MainActivity extends Activity {
             "Mapping DP61 : "+SegmentMapping.encode(settings.mapping(settings.zones()))+"\n"+
             "Test extinction noire : "+settings.blackVerified()+"\n"+
             "Extinction totale à la veille : "+settings.offOnTvStandby()+"\n"+
+            "Réveil automatique : "+settings.autoWake()+"\n"+
             "Dernier événement de veille : "+settings.lastStandbyStatus()+"\n"+
             "Luminosité / gamma : "+settings.colorConfig().brightness+"% / "+settings.colorConfig().gamma+"\n"+
             "Tuya protocole : "+settings.version()+"\n"+
@@ -571,7 +582,10 @@ public final class MainActivity extends Activity {
         standby.setText("Éteindre COMPLÈTEMENT le ruban à la veille de la TCL (DP20)");
         standby.setTextColor(Color.WHITE);
         standby.setChecked(settings.offOnTvStandby());add(body,standby);
-        add(body,text("Fonctionne pendant une session Ambilight active. Si Android met le réseau en veille trop tôt, une commande réseau ne peut pas être garantie.",13));
+        CheckBox wake=new CheckBox(this);
+        wake.setText("Allumer les LED au réveil / démarrage TV");
+        wake.setTextColor(Color.WHITE);wake.setChecked(settings.autoWake());add(body,wake);
+        add(body,text("Surveillance locale, même sans projection. Une projection révoquée nécessite un nouvel accord Android. Une coupure du réseau peut empêcher une commande.",13));
         CheckBox off=new CheckBox(this);off.setText("Éteindre les LED à l'arrêt (si noir validé)");
         off.setTextColor(Color.WHITE);off.setChecked(settings.blackOnStop());add(body,off);
         ScrollView sc=new ScrollView(this);sc.addView(body);
@@ -583,6 +597,8 @@ public final class MainActivity extends Activity {
                         number(smooth));
                     settings.setColorConfig(updated);settings.setBlackOnStop(off.isChecked());
                     settings.setOffOnTvStandby(standby.isChecked());
+                    settings.setAutoWake(wake.isChecked());
+                    if(wake.isChecked()&&settings.approved()&&settings.hasSecret())CaptureService.monitor(this);
                     notice("Paramètres enregistrés. Arrêter puis relancer MediaProjection pour les appliquer.");
                 }catch(Exception ex){error("Paramètres incorrects : "+ex.getMessage());}
             }).setNegativeButton("Annuler",null).show();

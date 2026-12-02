@@ -14,7 +14,7 @@ Application native Android TV pour piloter localement le ruban RGBIC Eurodomest 
 Instructions détaillées : [README_MEDIAPROJECTION_V10.md](README_MEDIAPROJECTION_V10.md).
 
 **Téléchargement direct** (publié automatiquement seulement après compilation et tests réussis) :
-[Eurodomest-Ambilight-TCL-MEDIAPROJECTION-v1.2.0.apk](https://raw.githubusercontent.com/Julien59470/tcl-eurodomest-ambilight/main/Eurodomest-Ambilight-TCL-MEDIAPROJECTION-v1.2.0.apk)
+[Eurodomest-Ambilight-TCL-MEDIAPROJECTION-v1.3.0.apk](https://raw.githubusercontent.com/Julien59470/tcl-eurodomest-ambilight/main/Eurodomest-Ambilight-TCL-MEDIAPROJECTION-v1.3.0.apk)
 
 ### Limites
 MediaProjection peut dégrader les performances de certaines vidéos 4K/HDR et n'accède pas aux contenus protégés. Un ACK Tuya ne démontre pas l'existence de segments physiques indépendants. Les builds debug GitHub Actions n'ont pas de certificat de signature durable sans configuration supplémentaire.
@@ -41,3 +41,10 @@ Le bouton dédié « SAISIR LA LOCAL KEY » ouvre une boîte de dialogue avec fo
 - Deux boutons permettent de **tester DP20=false** et de **rallumer DP20=true** depuis l'application, sans mise en veille réelle.
 - Au prochain démarrage d'une nouvelle session MediaProjection autorisée par Android, la première connexion Tuya réactive DP20 avant l'envoi des couleurs.
 - Ce mécanisme n'est pas un surveillant permanent : si la capture est déjà arrêtée, si Android tue l'application, ou si le firmware TCL coupe le réseau avant la livraison de l'événement, aucune extinction ne peut être garantie. Aucun root/ADB/Termux n'est utilisé. Vérifier le comportement sur le firmware TCL réel.
+
+## v1.3.0 — Réveil et veille automatiques
+- Surveillance Android de premier plan de type connectedDevice, distincte de l'autorisation MediaProjection, démarrage après BOOT_COMPLETED si le profil est validé et le réveil automatique activé.
+- Veille : suspension de la surface existante et DP20=false, avec au plus trois tentatives. Réveil : reprise de la même projection si encore autorisée, sinon DP20=true et ambiance chaude faible après 1,8 s sans image fraîche. Aucun jeton réutilisé après révocation.
+- Une seule boucle réseau pilote les commandes automatiques. Les essais manuels arrêtent temporairement la surveillance : réactiver ensuite le bouton dédié ou démarrer une capture. Le bouton Arrêter capture et surveillance désactive aussi le démarrage automatique.
+- Le réveil automatique est activé par défaut. Après installation/configuration, lancer une première capture ou activer la surveillance. Le système peut bloquer le démarrage automatique, supprimer le processus ou couper le Wi-Fi. Après un redémarrage complet, seule la lumière fixe peut revenir automatiquement ; une nouvelle autorisation est nécessaire pour la capture.
+- Voir le diagnostic pour l'état de veille et de projection. Tester sur le matériel réel, notamment après plusieurs minutes de veille.

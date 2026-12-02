@@ -69,6 +69,8 @@ public final class Settings {
     /** When the foreground MediaProjection service observes Android entering standby,
      * send DP20=false. No black-DP61 prerequisite: this is the real Tuya switch.
      */
+    public boolean autoWake(){return pref.getBoolean("auto_wake_v13",true);}
+    public void setAutoWake(boolean enabled){pref.edit().putBoolean("auto_wake_v13",enabled).commit();}
     public boolean offOnTvStandby(){return pref.getBoolean("off_on_tv_standby",true);}
     public void setOffOnTvStandby(boolean enabled){
         if(!pref.edit().putBoolean("off_on_tv_standby",enabled).commit())
